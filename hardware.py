@@ -1,55 +1,44 @@
-# hardware.py - Hardware control (buzzer and button)
+# hardware.py - Buzzer and button control
 from machine import Pin, PWM
-import time
-import storage
+from config import BUZZER_PIN, BUTTON_PIN
 
-BUZZER_PIN = 25
-BUTTON_PIN = 26
+class Hardware:
+    def __init__(self):
+        self.buzzer = None
+        self.button = None
+        self.alarm_active = False
+        self.data_manager = None  # Will be set after import
+        self.init()
+    
+    def init(self):
+        try:
+            self.buzzer = PWM(Pin(BUZZER_PIN), freq=2000, duty=0)
+            self.button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)
+            print("Hardware initialized")
+        except Exception as e:
+            print("Hardware init error:", e)
+    
+    def start_alarm(self):
+        # Import here to avoid circular dependency
+        if self.data_manager is None:
+            from data_manager import data_manager
+            self.data_manager = data_manager
+        
+        if self.buzzer and self.data_manager.is_buzzer_enabled():
+            self.alarm_active = True
+            self.buzzer.duty(512)
+    
+    def stop_alarm(self):
+        if self.buzzer:
+            self.alarm_active = False
+            self.buzzer.duty(0)
+    
+    def check_button(self):
+        """Check if button pressed and stop alarm"""
+        if self.alarm_active and self.button and self.button.value() == 0:
+            self.stop_alarm()
+            return True
+        return False
 
-buzzer = None
-button = None
-alarm_active = False
-
-def init_hardware():
-    """Initialize hardware pins"""
-    global buzzer, button
-    try:
-        buzzer = PWM(Pin(BUZZER_PIN), freq=2000, duty=0)
-        button = Pin(BUTTON_PIN, Pin.IN, Pin.PULL_UP)
-        print("Hardware initialized")
-    except Exception as e:
-        print("Hardware init error:", e)
-
-def start_alarm():
-    """Start the buzzer alarm"""
-    global alarm_active
-    if buzzer and storage.is_buzzer_enabled():
-        alarm_active = True
-        buzzer.duty(512)
-        print("Alarm started")
-
-def stop_alarm():
-    """Stop the buzzer alarm"""
-    global alarm_active
-    if buzzer:
-        alarm_active = False
-        buzzer.duty(0)
-        print("Alarm stopped")
-
-def is_alarm_active():
-    """Check if alarm is currently active"""
-    return alarm_active
-
-def is_button_pressed():
-    """Check if button is pressed"""
-    if button:
-        return button.value() == 0
-    return False
-
-def check_button():
-    """Check button and stop alarm if pressed"""
-    if is_alarm_active() and is_button_pressed():
-        stop_alarm()
-        time.sleep(0.2)
-        return True
-    return False
+# Create global instance
+hardware = Hardware()
